@@ -122,18 +122,35 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ currentCode, onRunCode, onPan
       const utterance = new SpeechSynthesisUtterance(cleanText);
       const langConfig = LANGUAGES.find(l => l.code === voiceLang) || LANGUAGES[0];
       
-      // Use loaded voices or fetch fresh
-      const voices = availableVoices.length > 0 ? availableVoices : window.speechSynthesis.getVoices();
-      
-      // Robust Voice Selection:
-      // 1. Exact match (e.g. 'ta-IN')
-      // 2. Base language match (e.g. 'ta')
-      const matchingVoice = voices.find(v => v.lang === langConfig.bcp47) || 
-                            voices.find(v => v.lang.startsWith(langConfig.bcp47.split('-')[0]));
-      
-      if (matchingVoice) {
-        utterance.voice = matchingVoice;
+      // Use loaded voices or fetch fresh directly from window
+      let voices = window.speechSynthesis.getVoices();
+      if (voices.length === 0 && availableVoices.length > 0) {
+        voices = availableVoices;
       }
+      
+      // Robust Voice Selection (Case-insensitive, supports '_' -> '-', and searches voice names):
+      const cleanLangTag = (l: string) => l.toLowerCase().replace('_', '-');
+      const targetLang = cleanLangTag(langConfig.bcp47); // e.g. 'ta-in'
+      const targetBase = targetLang.split('-')[0];       // e.g. 'ta'
+      const targetLabel = langConfig.label.toLowerCase(); // e.g. 'tamil (தமிழ்)'
+      const targetCode = langConfig.code.toLowerCase();   // e.g. 'tamil'
+
+      const matchingVoice = 
+        voices.find(v => cleanLangTag(v.lang) === targetLang) || 
+        voices.find(v => {
+          const vName = v.name.toLowerCase();
+          return vName.includes(targetCode) || vName.includes(targetBase) || targetLabel.includes(vName);
+        }) ||
+        voices.find(v => cleanLangTag(v.lang).startsWith(targetBase)) ||
+        voices.find(v => cleanLangTag(v.lang) === 'en-in' || cleanLangTag(v.lang).startsWith('en')); // fallback
+
+      if (matchingVoice) {
+        console.log(`Using matching voice: ${matchingVoice.name} (${matchingVoice.lang}) for language: ${voiceLang}`);
+        utterance.voice = matchingVoice;
+      } else {
+        console.warn(`No specific voice found for ${voiceLang}, falling back to default browser selection.`);
+      }
+      
       utterance.lang = langConfig.bcp47;
       
       utterance.onstart = () => setIsSpeaking(true);

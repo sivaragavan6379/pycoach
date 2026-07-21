@@ -3,5 +3,8 @@
   "description": "A professional web-based Python IDE with an integrated AI tutor, course curriculum, and real-time code execution.",
   "requestFramePermissions": [
     "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
   ]
 }
